@@ -13,7 +13,7 @@ df <- raw |>
     tmax_daily, tmin_daily, t2m_mean_daily,
     rr_daily, snowcover_height,
     rain_hours, snow_hours, snowcover_occur
-  ) |>
+  )|>
   mutate(date = make_date(yy, mm, day)) |>
   relocate(date, .after = station)
 

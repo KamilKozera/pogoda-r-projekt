@@ -6,3 +6,8 @@ dane/
 .Rproj.user/
 .Rhistory
 .RData
+
+# wyniki renderowania prezentacji (powstają z prezentacja.Rmd)
+prezentacja/*.html
+prezentacja/*_files/
+prezentacja/*_cache/

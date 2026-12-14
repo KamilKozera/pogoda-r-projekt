@@ -1,0 +1,53 @@
+# O danych
+
+## Skąd są dane?
+
+- Dobowe pomiary ze stacji synoptycznych **IMGW-PIB** (Instytut Meteorologii i Gospodarki Wodnej).
+- Dane pobraliśmy w R funkcją `meteo_imgw_daily()` z pakietu **climate**.
+- Oryginalne dane: [danepubliczne.imgw.pl](https://danepubliczne.imgw.pl)
+- Po czyszczeniu mamy **`r length(unique(dane$stacja))` stacji** z pełnymi danymi z lat `r min(dane$rok)`–`r max(dane$rok)`, czyli `r format(nrow(dane), big.mark = " ")` dni pomiarowych.
+
+<div class="footer">Źródło danych: IMGW-PIB, pakiet climate dla R</div>
+
+## Czyszczenie danych {.build}
+
+1. Ujednolicenie nazw stacji, które zmieniały nazwę (np. KATOWICE-MUCHOWIEC → KATOWICE).
+2. Usunięcie dni z brakującymi pomiarami.
+3. Zostawienie tylko pełnych lat (365 lub 366 dni).
+4. Zostawienie tylko stacji, które mają pełne dane w każdym roku.
+
+## Jak wyglądają dane?
+
+Kilka dni ze stacji `r params$stacja`:
+
+```{r tabela-danych}
+przyklad <- dane[dane$stacja == params$stacja & dane$rok == max(dane$rok) & dane$miesiac == 7, ]
+przyklad <- przyklad[1:5, c("stacja", "data", "tmax", "tmin", "tsr", "opad", "snieg")]
+
+kbl(przyklad, row.names = FALSE) |>
+  kable_styling(full_width = FALSE, font_size = 16)
+```
+
+- `tmax`, `tmin`, `tsr` – temperatura maksymalna, minimalna i średnia dobowa (°C)
+- `opad` – suma opadu (mm), `snieg` – grubość pokrywy śnieżnej (cm)
+
+## Wybrane stacje
+
+```{r tabela-stacji}
+tabela <- roczne |>
+  filter(stacja %in% stacje) |>
+  group_by(stacja) |>
+  summarise(
+    srednia = round(mean(temp_srednia), 1),
+    upalne  = round(mean(dni_upalne), 1),
+    mrozne  = round(mean(dni_mrozne), 1)
+  )
+
+kbl(tabela, col.names = c("Stacja", "Średnia temperatura (°C)",
+                          "Dni upalne w roku", "Dni mroźne w roku")) |>
+  kable_styling(full_width = FALSE, font_size = 16) |>
+  row_spec(which(tabela$stacja == params$stacja), bold = TRUE,
+           color = "white", background = "darkred")
+```
+
+Stacje wybraliśmy z różnych części Polski: wybrzeże, zachód, wschód, centrum, Kraków i góry.

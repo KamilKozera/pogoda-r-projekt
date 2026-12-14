@@ -1,0 +1,58 @@
+---
+title: "Czy Polska się ociepla?"
+subtitle: "Analiza danych meteorologicznych IMGW"
+author: "Kamil Kozera, Kamil Niemiec"
+date: "`r format(Sys.Date(), '%d.%m.%Y')`"
+output:
+  ioslides_presentation:
+    css: mystyle.css
+    transition: faster
+params:
+  stacja: "KRAKÓW-BALICE"
+---
+
+```{r setup, include = FALSE}
+# Plik główny prezentacji.
+# Każda sekcja jest w osobnym pliku w folderze sekcje/ (dokumenty podrzędne - child).
+# Prezentacja dla innej stacji: Knit > Knit with Parameters... i wpisz nazwę stacji.
+
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+
+library(kableExtra)
+# bez tego tabele kableExtra nie działają poprawnie w ioslides
+knitr::knit_meta_add(list(rmarkdown::html_dependency_jquery()))
+source("../R/analiza_temperatura.R")
+
+# Stacje z różnych części Polski
+stacje <- c("ŁEBA", "SZCZECIN", "WROCŁAW", "WARSZAWA",
+            "SUWAŁKI", "LUBLIN-RADAWIEC", "KRAKÓW-BALICE", "ZAKOPANE")
+
+# Dołącza sekcję tylko wtedy, gdy plik już istnieje
+# (dzięki temu prezentacja działa, zanim powstaną wszystkie sekcje)
+sekcja <- function(plik) if (file.exists(plik)) plik
+```
+
+```{r dane, cache = TRUE, cache.extra = file.mtime("../R/analiza_temperatura.R")}
+# Wczytanie danych trwa kilka sekund, więc wynik jest zapamiętywany (cache).
+# Cache odświeży się sam, gdy zmienisz plik R/analiza_temperatura.R.
+dane   <- wczytaj_dane("../dane/pogoda.rds")
+roczne <- dane_roczne(dane)
+```
+
+```{r o-danych, child = "sekcje/01_o_danych.Rmd"}
+```
+
+```{r o-metodzie, child = "sekcje/02_o_metodzie.Rmd"}
+```
+
+```{r wyniki-temperatura, child = "sekcje/03_wyniki_temperatura.Rmd"}
+```
+
+```{r wyniki-opady, child = sekcja("sekcje/04_wyniki_opady.Rmd")}
+```
+
+```{r aplikacja, child = sekcja("sekcje/05_aplikacja_shiny.Rmd")}
+```
+
+```{r podsumowanie, child = sekcja("sekcje/06_podsumowanie.Rmd")}
+```

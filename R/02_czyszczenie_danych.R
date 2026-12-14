@@ -110,4 +110,4 @@ summary(df_final)
 
 # ---- 8. Zapisanie danych do pliku ----
 
-write_rds(df_final, "cleaned_data.rds")
+saveRDS(df_final, "cleaned_data.rds", compress = "xz")

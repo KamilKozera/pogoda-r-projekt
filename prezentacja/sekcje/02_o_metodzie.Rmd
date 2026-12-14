@@ -1,0 +1,52 @@
+# O metodzie
+
+## Pytanie badawcze
+
+<div class="cited">
+Czy temperatura w Polsce rośnie i czy ta zmiana jest istotna statystycznie?
+</div>
+
+<br>
+
+Odpowiadamy na dwa sposoby:
+
+1. **Trend** – czy temperatura rośnie z roku na rok?
+2. **Porównanie dwóch okresów** – czy lata 1996–`r max(roczne$rok)` są cieplejsze niż 1966–1995?
+
+Wskaźniki: średnia roczna temperatura, liczba dni **upalnych** ($t_{max} \geq 30$ °C) i **mroźnych** ($t_{max} < 0$ °C).
+
+## Trend | regresja liniowa
+
+Model, w którym temperatura zależy od roku:
+
+$$T = a + b \cdot rok$$
+
+- $b$ – o ile stopni zmienia się temperatura w ciągu roku,
+- trend na dekadę (10 lat) to $10 \cdot b$,
+- hipoteza zerowa $H_0: b = 0$ (brak trendu); jeśli $p < 0{,}05$, trend jest istotny.
+
+W R: `lm(temp_srednia ~ rok)`
+
+## Trend | test Manna-Kendalla
+
+- Test **nieparametryczny**: nie wymaga rozkładu normalnego.
+- Porównuje każdą parę lat i sprawdza, czy późniejszy rok jest cieplejszy:
+
+$$S = \sum_{i<j} \text{sgn}(x_j - x_i)$$
+
+- $S > 0$ – przeważają wzrosty, $S < 0$ – przeważają spadki.
+- Hipoteza zerowa $H_0$: brak trendu; jeśli $p < 0{,}05$, trend jest istotny.
+
+W R: `mk.test()` z pakietu **trend**
+
+## Porównanie dwóch okresów {.build}
+
+Kolejne kroki:
+
+1. Statystyki opisowe w obu okresach – `tapply()`
+2. Czy rozkład jest normalny? – test Shapiro-Wilka `shapiro.test()`
+3. Czy wariancje są równe? – test Bartletta `bartlett.test()`
+4. Jeśli rozkłady są normalne – test t-Studenta `t.test()`,
+   jeśli nie – nieparametryczny test Wilcoxona `wilcox.test()`
+
+<div class="footer">Okres 30 lat to w klimatologii standardowa długość okresu porównawczego</div>

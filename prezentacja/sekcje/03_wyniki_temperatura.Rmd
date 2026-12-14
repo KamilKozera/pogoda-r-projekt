@@ -1,0 +1,135 @@
+```{r obliczenia-temperatura}
+# Dane jednej stacji (z parametru stacja) i wyniki używane w tekście slajdów
+d <- roczne[roczne$stacja == params$stacja, ]
+d <- dodaj_okres(d)
+liczba_lat <- max(d$rok) - min(d$rok)
+
+tr        <- policz_trend(d$rok, d$temp_srednia)
+tr_upalne <- policz_trend(d$rok, d$dni_upalne)
+tr_mrozne <- policz_trend(d$rok, d$dni_mrozne)
+por       <- porownaj_okresy(d$temp_srednia, d$okres)
+
+# Trendy na wszystkich stacjach
+wszystkie <- trendy_stacji(roczne, unique(roczne$stacja))
+istotne   <- sum(wszystkie$p_mann_kendall < 0.05 & wszystkie$trend_na_dekade > 0)
+```
+
+# Wyniki: temperatura
+
+## Paski ocieplenia | `r params$stacja`
+
+```{r paski, fig.height = 3, fig.cap = "Każdy pasek to jeden rok: czerwony – cieplej, niebieski – zimniej niż średnio w latach 1966–1995."}
+wykres_paskow(d)
+```
+
+## Średnia roczna temperatura
+
+```{r trend, fig.height = 4}
+wykres_trendu(d, "temp_srednia")
+```
+
+Trend: **`r round(tr$trend_na_dekade, 2)` °C na dekadę**, czyli ok. `r round(tr$trend_na_dekade * liczba_lat / 10, 1)` °C w ciągu `r liczba_lat` lat. Test Manna-Kendalla: `r pokaz_p(tr$p_mann_kendall)`.
+
+## Wynik w R | regresja liniowa i test Manna-Kendalla {.smaller}
+
+```{r model, echo = TRUE}
+model <- lm(temp_srednia ~ rok, data = d)
+coef(model)
+summary(model)$r.squared
+mk.test(d$temp_srednia)$p.value
+```
+
+Temperatura zmienia się o `r round(coef(model)[2], 3)` °C rocznie. `r if (tr$p_regresja < 0.05 & tr$p_mann_kendall < 0.05) 'Oba testy dają p < 0,05, więc trend jest istotny.' else 'Nie oba testy dają p < 0,05, więc trend nie jest pewny.'`
+
+## Trendy na wybranych stacjach
+
+```{r tabela-trendow}
+t <- trendy_stacji(roczne, stacje)
+
+tabela <- data.frame(
+  stacja = t$stacja,
+  trend  = round(t$trend_na_dekade, 2),
+  r2     = round(t$r2, 2),
+  p_reg  = pokaz_p(t$p_regresja),
+  p_mk   = pokaz_p(t$p_mann_kendall)
+)
+
+kbl(tabela, col.names = c("Stacja", "Trend (°C na dekadę)", "R²", "Regresja", "Mann-Kendall")) |>
+  kable_styling(full_width = FALSE, font_size = 16) |>
+  add_header_above(c(" " = 3, "Istotność trendu" = 2)) |>
+  row_spec(which(tabela$stacja == params$stacja), bold = TRUE, color = "white", background = "darkred")
+```
+
+Trend jest istotny (p < 0,05) na `r sum(t$p_mann_kendall < 0.05)` z `r nrow(t)` wybranych stacji.
+
+## Ociepla się cała Polska
+
+```{r histogram-trendow, fig.height = 3.6}
+hist(wszystkie$trend_na_dekade, col = "lightblue", border = "darkblue",
+     main = "Trendy na wszystkich stacjach", xlab = "Trend (°C na dekadę)", ylab = "Liczba stacji")
+abline(v = mean(wszystkie$trend_na_dekade), col = "red", lwd = 3, lty = "dotdash")
+grid()
+```
+
+Istotny trend wzrostowy ma **`r istotne` z `r nrow(wszystkie)` stacji**, a średni trend to `r round(mean(wszystkie$trend_na_dekade), 2)` °C na dekadę (czerwona linia).
+
+## Dni upalne i mroźne
+
+<div class="columns-2">
+```{r dni-upalne, fig.width = 4.5, fig.height = 4}
+wykres_trendu(d, "dni_upalne", typ = "h")
+```
+
+```{r dni-mrozne, fig.width = 4.5, fig.height = 4}
+wykres_trendu(d, "dni_mrozne", typ = "h")
+```
+</div>
+
+Zmiana na dekadę: dni upalne `r round(tr_upalne$trend_na_dekade, 1)`, dni mroźne `r round(tr_mrozne$trend_na_dekade, 1)` (NA oznacza, że liczba dni się nie zmienia, np. brak upałów w górach).
+
+## Dwa okresy | statystyki opisowe {.smaller}
+
+<div class="columns-2">
+```{r boxplot-okresy, fig.width = 4.5, fig.height = 4.2}
+boxplot(temp_srednia ~ okres, data = d, col = c("lightblue", "red"), border = "darkblue",
+        xlab = "", ylab = "Średnia roczna temperatura (°C)", main = params$stacja)
+```
+
+```{r statystyki-okresy, echo = TRUE}
+tapply(d$temp_srednia, d$okres, mean)
+tapply(d$temp_srednia, d$okres, sd)
+```
+</div>
+
+## Dwa okresy | założenia i test {.smaller}
+
+- Test Shapiro-Wilka: p = `r paste(round(por$p_normalnosc, 3), collapse = " i ")` → `r if (all(por$p_normalnosc > 0.05)) "rozkłady w obu okresach są normalne" else "rozkład nie jest normalny"`.
+- Test Bartletta: p = `r round(por$p_wariancje, 3)` → `r if (por$p_wariancje > 0.05) "wariancje są równe" else "wariancje nie są równe"`.
+- Dlatego używamy testu: **`r trimws(por$test$method)`**
+
+```{r test-okresow}
+por$test
+```
+
+## Dwa okresy | temperatury dobowe
+
+<div class="columns-2">
+```{r rozklad-lato, fig.width = 4.5, fig.height = 3.6}
+lato <- dane[dane$stacja == params$stacja & dane$miesiac %in% 6:8, ]
+wykres_rozkladu(lato, "tmax", tytul = "Lato: temperatura maksymalna")
+```
+
+```{r rozklad-zima, fig.width = 4.5, fig.height = 3.6}
+zima <- dane[dane$stacja == params$stacja & dane$miesiac %in% c(12, 1, 2), ]
+wykres_rozkladu(zima, "tmin", tytul = "Zima: temperatura minimalna")
+```
+</div>
+
+Linie przerywane to średnie. Latem średnia tmax zmieniła się z `r round(mean(lato$tmax[lato$rok <= 1995]), 1)` do `r round(mean(lato$tmax[lato$rok > 1995]), 1)` °C, a zimą średnia tmin z `r round(mean(zima$tmin[zima$rok <= 1995]), 1)` do `r round(mean(zima$tmin[zima$rok > 1995]), 1)` °C.
+
+## Wnioski: temperatura {.build}
+
+- Istotny trend wzrostowy temperatury ma `r istotne` z `r nrow(wszystkie)` stacji.
+- Na stacji `r params$stacja` temperatura rośnie o `r round(tr$trend_na_dekade, 2)` °C na dekadę.
+- Lata `r names(por$srednie)[2]` są cieplejsze od `r names(por$srednie)[1]` średnio o `r round(diff(por$srednie), 2)` °C.
+- Liczba dni upalnych zmienia się o `r round(tr_upalne$trend_na_dekade, 1)`, a dni mroźnych o `r round(tr_mrozne$trend_na_dekade, 1)` na dekadę.

@@ -1,0 +1,20 @@
+# Podsumowanie
+
+## Czy Polska się ociepla? {.build}
+
+<div class="cited">
+Tak – ocieplenie jest wyraźne i istotne statystycznie w całym kraju, a jego najbardziej widocznym skutkiem zimą jest zanik pokrywy śnieżnej.
+</div>
+
+<br>
+
+- **Temperatura:** istotny trend wzrostowy na **`r istotne` z `r nrow(wszystkie)` stacji** (średnio `r round(mean(wszystkie$trend_na_dekade), 2)` °C na dekadę).
+- **Ekstrema (`r params$stacja`):** dni upalne zmieniają się o `r round(tr_upalne$trend_na_dekade, 1)`, a dni mroźne o `r round(tr_mrozne$trend_na_dekade, 1)` na dekadę.
+- **Opady:** roczne sumy opadów nie wykazują jednolitego, istotnego trendu – zmienia się głównie ich rozkład w czasie.
+- **Śnieg:** istotny spadek liczby dni z pokrywą śnieżną na **`r spadek_sniegu` z `r nrow(wszystkie_snieg)` stacji**.
+
+<div class="footer">Dziękujemy za uwagę – zapraszamy do pytań i pokazu aplikacji Shiny</div>
+
+<div class="notes">
+Podsumowanie zbiera liczby liczone automatycznie z danych dla obu części (temperatury i opadów). Dzięki parametrowi params prezentację można w każdej chwili wygenerować dla innej stacji przez Knit with Parameters.
+</div>

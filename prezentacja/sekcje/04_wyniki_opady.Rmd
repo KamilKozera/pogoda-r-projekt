@@ -1,0 +1,190 @@
+```{r obliczenia-opady}
+library(plotly)
+library(leaflet)
+source("../../R/analiza_opady.R")
+
+# Agregacja roczna opadów i śniegu oraz dane wybranej stacji
+roczne_opady <- dane_roczne_opady(dane)
+d_op <- roczne_opady[roczne_opady$stacja == params$stacja, ]
+d_op <- dodaj_okres(d_op)
+
+# Trendy dla wybranej stacji
+tr_opad  <- policz_trend(d_op$rok, d_op$suma_opadow)
+tr_dni   <- policz_trend(d_op$rok, d_op$dni_z_opadem)
+tr_susza <- policz_trend(d_op$rok, d_op$max_bez_deszczu)
+tr_snieg <- policz_trend(d_op$rok, d_op$dni_ze_sniegiem)
+
+# Porównanie dwóch okresów dla liczby dni ze śniegiem
+por_snieg <- porownaj_okresy(d_op$dni_ze_sniegiem, d_op$okres)
+
+# Trendy liczby dni ze śniegiem na wszystkich stacjach
+wszystkie_snieg <- trendy_stacji(roczne_opady, unique(roczne_opady$stacja), "dni_ze_sniegiem")
+spadek_sniegu   <- sum(wszystkie_snieg$p_mann_kendall < 0.05 &
+                       wszystkie_snieg$trend_na_dekade < 0, na.rm = TRUE)
+```
+
+# Wyniki: opady i śnieg
+
+## Roczna suma opadów | `r params$stacja`
+
+```{r opady-plotly}
+# Wykres interaktywny plotly - po najechaniu kursorem widać dokładny rok i sumę opadów
+d_op$trend_op <- fitted(lm(suma_opadow ~ rok, data = d_op))
+
+plot_ly(d_op, x = ~rok, y = ~suma_opadow, type = "bar",
+        name = "Suma opadów", marker = list(color = "steelblue"),
+        height = 360) |>
+  add_lines(y = ~trend_op, name = "Trend liniowy",
+            line = list(color = "red", width = 3)) |>
+  layout(
+    xaxis = list(title = "Rok"),
+    yaxis = list(title = "Suma opadów (mm)"),
+    legend = list(orientation = "h", x = 0.3, y = -0.22)
+  )
+```
+
+Średnia roczna suma opadów: **`r round(mean(d_op$suma_opadow), 0)` mm**. Trend: `r round(tr_opad$trend_na_dekade, 1)` mm na dekadę (`r pokaz_p(tr_opad$p_mann_kendall)`).
+
+<div class="notes">
+Zwrócić uwagę, że choć roczne sumy opadów mocno skaczą między latami (np. lata powodziowe i suche), sam wieloletni trend zazwyczaj nie jest istotny statystycznie. Najedź kursorem na najwyższy słupek, żeby pokazać interaktywność plotly.
+</div>
+
+## Dni z opadem i najdłuższe susze
+
+<div class="columns-2">
+```{r dni-z-opadem, fig.width = 4.5, fig.height = 3.8}
+wykres_trendu_opady(d_op, "dni_z_opadem", typ = "b",
+                    pokaz_trend = TRUE, wyrownaj = TRUE, okno = 5)
+```
+
+```{r okres-bez-deszczu, fig.width = 4.5, fig.height = 3.8}
+wykres_trendu_opady(d_op, "max_bez_deszczu", typ = "h",
+                    pokaz_trend = TRUE, wyrownaj = FALSE)
+```
+</div>
+
+Zmiana na dekadę: dni z opadem **`r round(tr_dni$trend_na_dekade, 1)`** (`r pokaz_p(tr_dni$p_mann_kendall)`), najdłuższy okres bez deszczu **`r round(tr_susza$trend_na_dekade, 1)`** dnia (`r pokaz_p(tr_susza$p_mann_kendall)`).
+
+<div class="notes">
+Najdłuższy okres bez deszczu liczyliśmy w R funkcją rle(), która zlicza długości kolejnych serii dni z opadem 0 mm. Pomarańczowa linia przerywana po lewej to 5-letnia średnia ruchoma policzona funkcją stats::filter().
+</div>
+
+## Mapa stacji i trendy pokrywy śnieżnej
+
+```{r mapa-leaflet}
+if (all(c("X", "Y") %in% names(dane))) {
+  pkt <- wspolrzedne_stacji(dane)
+  pkt <- merge(pkt, wszystkie_snieg, by = "stacja")
+
+  kolor <- ifelse(pkt$p_mann_kendall < 0.05 & pkt$trend_na_dekade < 0,
+                  "darkred", "steelblue")
+
+  opis <- paste0(
+    "<b>", pkt$stacja, "</b><br>",
+    "Śr. opad roczny: ", pkt$sredni_opad, " mm<br>",
+    "Śr. dni ze śniegiem: ", pkt$dni_snieg_rok, " / rok<br>",
+    "Trend śniegu: ", round(pkt$trend_na_dekade, 1), " dni / dekadę (",
+    pokaz_p(pkt$p_mann_kendall), ")"
+  )
+
+  leaflet(pkt, height = 370) |>
+    addTiles() |>
+    addCircleMarkers(
+      lng = ~lon, lat = ~lat,
+      radius = 7, color = "white", weight = 1,
+      fillColor = kolor, fillOpacity = 0.85,
+      popup = opis, label = ~stacja
+    ) |>
+    addLegend("bottomleft",
+              colors = c("darkred", "steelblue"),
+              labels = c("Istotny spadek dni ze śniegiem", "Brak istotnego spadku"),
+              title = "Pokrywa śnieżna")
+}
+```
+
+<div class="footer">Kliknij dowolną stację na mapie, aby zobaczyć średni opad i trend pokrywy śnieżnej</div>
+
+<div class="notes">
+Mapa leaflet generowana bezpośrednio ze współrzędnych X, Y zapisanych w cleaned_data.rds. Czerwone punkty pokazują stacje z istotnym statystycznie spadkiem liczby dni ze śniegiem.
+</div>
+
+## Czy zim ze śniegiem jest coraz mniej?
+
+```{r hist-snieg, fig.height = 3.6}
+# Histogram trendów ze wszystkich stacji z gęstością i rug() (jak na ćwiczeniach 5)
+x_tr <- na.omit(wszystkie_snieg$trend_na_dekade)
+hist(x_tr, breaks = 12, col = "lightblue", border = "darkblue", probability = TRUE,
+     main = "Rozkład trendów liczby dni ze śniegiem w Polsce",
+     xlab = "Zmiana liczby dni ze śniegiem na dekadę", ylab = "Gęstość")
+lines(density(x_tr), col = "red", lty = "dotted", lwd = 3)
+rug(x_tr, col = "red")
+abline(v = 0, col = "black", lwd = 2, lty = "dashed")
+grid()
+```
+
+Istotny spadek liczby dni z pokrywą śnieżną ma **`r spadek_sniegu` z `r nrow(wszystkie_snieg)` stacji** (średnio `r round(mean(x_tr), 1)` dnia na dekadę).
+
+## Opady i śnieg na wybranych stacjach {.smaller}
+
+```{r tabela-opady}
+t_op <- trendy_stacji(roczne_opady, stacje, "suma_opadow")
+t_sn <- trendy_stacji(roczne_opady, stacje, "dni_ze_sniegiem")
+
+tabela_op <- data.frame(
+  stacja   = t_op$stacja,
+  opad_tr  = round(t_op$trend_na_dekade, 1),
+  opad_p   = pokaz_p(t_op$p_mann_kendall),
+  snieg_tr = round(t_sn$trend_na_dekade, 1),
+  snieg_p  = pokaz_p(t_sn$p_mann_kendall)
+)
+
+wiersz <- which(tabela_op$stacja == params$stacja)
+
+tab_html <- kbl(tabela_op,
+                col.names = c("Stacja", "Trend (mm/dek.)", "Mann-Kendall",
+                              "Trend (dni/dek.)", "Mann-Kendall")) |>
+  kable_styling(full_width = FALSE, font_size = 15) |>
+  add_header_above(c(" " = 1, "Roczna suma opadów" = 2, "Dni z pokrywą śnieżną" = 2))
+
+if (length(wiersz) > 0) {
+  tab_html <- row_spec(tab_html, wiersz, bold = TRUE, color = "white", background = "darkblue")
+}
+tab_html
+```
+
+## Dwa okresy: pokrywa śnieżna | `r params$stacja` {.smaller}
+
+<div class="columns-2">
+```{r boxplot-snieg, fig.width = 4.5, fig.height = 4}
+boxplot(dni_ze_sniegiem ~ okres, data = d_op, col = c("lightblue", "steelblue"),
+        border = "darkblue", xlab = "", ylab = "Liczba dni ze śniegiem",
+        main = params$stacja)
+```
+
+```{r statystyki-snieg, echo = TRUE}
+tapply(d_op$dni_ze_sniegiem, d_op$okres, mean)
+tapply(d_op$dni_ze_sniegiem, d_op$okres, median)
+```
+</div>
+
+Test porównujący okresy (`r trimws(por_snieg$test$method)`): **`r pokaz_p(por_snieg$test$p.value)`**.
+
+```{r petla-stacje, results = 'asis', fig.show = 'asis', fig.height = 3.5}
+# Slajdy generowane automatycznie w pętli (po jednym dla wybranych regionów:
+# wybrzeże, centrum, Kraków, góry). Żeby wygenerować dla wszystkich 8, wpisz: stacje.
+stacje_petla <- intersect(c("ŁEBA", "WARSZAWA", "KRAKÓW-BALICE", "ZAKOPANE"),
+                          unique(roczne_opady$stacja))
+
+for (s in stacje_petla) {
+  ds <- roczne_opady[roczne_opady$stacja == s, ]
+  ts <- policz_trend(ds$rok, ds$dni_ze_sniegiem)
+
+  cat("\n\n## Pokrywa śnieżna w regionach | ", s, "\n\n", sep = "")
+  wykres_trendu_opady(ds, "dni_ze_sniegiem", typ = "h",
+                      pokaz_trend = TRUE, wyrownaj = TRUE, okno = 5)
+  cat("\n\nŚrednio **", round(mean(ds$dni_ze_sniegiem), 1),
+      " dni** ze śniegiem rocznie. Trend: **",
+      round(ts$trend_na_dekade, 1), " dni na dekadę** (",
+      pokaz_p(ts$p_mann_kendall), ").\n\n", sep = "")
+}
+```

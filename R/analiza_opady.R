@@ -19,7 +19,7 @@ max_dni_bez_deszczu <- function(opad) {
 
 # ---- 2. Dane roczne (opady i śnieg) ------------------------------------------
 
-# Z danych dobowych robi tabelę: jedna stacja i jeden rok w wierszu.
+# Z danych dobowych robimy tabelę: jedna stacja i jeden rok w wierszu.
 # Przed liczeniem najdłuższego okresu bez deszczu sortujemy dni po dacie.
 dane_roczne_opady <- function(dane) {
   dane |>
@@ -66,12 +66,16 @@ opis_wskaznika_opady <- function(zmienna) {
 # ---- 3. Wykresy (grafika podstawowa R) ---------------------------------------
 
 # Wykres roczny z opcjonalną linią trendu i wyrównaniem średnią ruchomą (z ćw. 6).
-# UWAGA: używamy stats::filter(), bo dplyr ma własną funkcję filter().
+#stats::filter(), bo dplyr ma własną funkcję filter().
 wykres_trendu_opady <- function(d, zmienna = "suma_opadow", typ = "h",
                                 pokaz_trend = TRUE, wyrownaj = FALSE, okno = 5) {
   y <- d[[zmienna]]
-  zakres_y <- c(0, max(y, na.rm = TRUE) * 1.05)
-
+  
+  if (typ == "h") {
+    zakres_y <- c(0, max(y, na.rm = TRUE) * 1.2)
+  } else {
+    zakres_y <- c(min(y, na.rm = TRUE) * 0.9, max(y, na.rm = TRUE) * 1.15)
+  }
   plot(d$rok, y, type = typ, pch = 19, lwd = ifelse(typ == "h", 4, 1.5),
        col = "steelblue", ylim = zakres_y,
        xlab = "Rok", ylab = opis_wskaznika_opady(zmienna),
@@ -121,3 +125,4 @@ wykres_dwoch_stacji_opady <- function(d1, d2, zmienna = "suma_opadow") {
          col = c("darkblue", "darkred"), pch = c(19, 17), bty = "n")
   grid()
 }
+

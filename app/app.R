@@ -1,25 +1,23 @@
 # Główna aplikacja Shiny (shinydashboard).
-# Uruchomienie: otwórz app/app.R w RStudio i kliknij "Run App".
 
 library(shiny)
 library(shinydashboard)
 library(leaflet)
 library(DT)
 
-getwd()
+#getwd()
+# Ścieżki do katalogów
 
-# Ścieżki  niezależnie od tego, czy katalog roboczy to projekt/ czy projekt/app/
-katalog_R    <- ifelse(dir.exists("../R")
-katalog_app  <- ifelse(dir.exists("../app")
-sciezka_dane <- ifelse(file.exists("../dane/pogoda.rds") || file.exists("../dane/cleaned_data.rds"),
-                       "../dane/pogoda.rds", "dane/pogoda.rds")
+katalog_R    <- ifelse(dir.exists("../R"), "../R", "R")
+katalog_app  <- ifelse(dir.exists("../app"), "../app", "app")
+sciezka_dane <- ifelse(file.exists("../dane/cleaned_data.rds"), "../dane/cleaned_data.rds", "dane/cleaned_data.rds")
 
 source(file.path(katalog_R, "analiza_temperatura.R"))
 source(file.path(katalog_R, "analiza_opady.R"))
 source(file.path(katalog_app, "mod_temperatura.R"))
 source(file.path(katalog_app, "mod_opady.R"))
 
-# Jednorazowe wczytanie danych przy starcie aplikacji
+# Wczytanie danych przy starcie aplikacji
 dane         <- wczytaj_dane(sciezka_dane)
 roczne_temp  <- dane_roczne(dane)
 roczne_opady <- dane_roczne_opady(dane)
@@ -27,7 +25,7 @@ stacje_lista <- sort(unique(dane$stacja))
 zakres_dat   <- range(dane$data)
 
 
-# ---- Wygląd aplikacji (UI) ---------------------------------------------------
+# --------------------------- Ui - Wygląd aplikacji  ----------------------------
 
 ui <- dashboardPage(
   skin = "blue",
@@ -77,7 +75,7 @@ ui <- dashboardPage(
                 tags$li(tags$b("Opady i śnieg:"), " roczne sumy opadów, liczba dni z opadem, najdłuższe okresy bez deszczu, dni z pokrywą śnieżną i wyrównanie średnią ruchomą."),
                 tags$li(tags$b("Dane:"), " filtrowanie po stacji i dokładnych datach, podstawowe statystyki oraz pobranie pliku CSV.")
               ),
-              p("Kliknij punkt na mapie, aby zobaczyć średnią temperaturę, opad i liczbę dni ze śniegiem na danej stacji."))
+              p("Kliknij punkt na mapie, aby zobaczyć średnią temperaturę, opad i liczbę dni ze śniegiem w danej stacji."))
         )
       ),
 
@@ -126,11 +124,10 @@ ui <- dashboardPage(
 # ---- Logika serwera (Server) -------------------------------------------------
 
 server <- function(input, output) {
-
+#?validate
   # --- Zakładka 1: Mapa leaflet ---
   output$mapa_stacji <- renderLeaflet({
-    validate(need(all(c("X", "Y") %in% names(dane)),
-                  "Brak kolumn ze współrzędnymi (X, Y) w pliku danych. Dopisz X, Y do 02_czyszczenie_danych.R."))
+    validate(need(all(c("X", "Y") %in% names(dane)), "Brak kolumn ze współrzędnymi w pliku z danymi. "))
 
     pkt <- wspolrzedne_stacji(dane)
 

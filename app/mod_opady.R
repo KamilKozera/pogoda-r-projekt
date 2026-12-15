@@ -1,32 +1,29 @@
 # Zakładka "Opady i śnieg" w aplikacji Shiny (shinydashboard).
 #   mod_opady_ui()      - wygląd zakładki
 #   mod_opady_server()  - obliczenia i wykresy
-#
-# Uruchomienie samej zakładki (katalog roboczy = folder projektu):
-#   source("R/analiza_temperatura.R")
-#   source("R/analiza_opady.R")
-#   source("app/mod_opady.R")
-#   mod_opady_demo()
 
 library(shiny)
 library(shinydashboard)
 
 
-# ---- Wygląd zakładki ---------------------------------------------------------
+# ---- UI -> zakładki ---------------------------------------------------------
+
 
 mod_opady_ui <- function(roczne_opady) {
   stacje <- sort(unique(roczne_opady$stacja))
   lata   <- range(roczne_opady$rok)
-
+  
   domyslna1 <- if ("KRAKÓW-BALICE" %in% stacje) "KRAKÓW-BALICE" else stacje[1]
   domyslna2 <- if ("ŁEBA" %in% stacje) "ŁEBA" else stacje[min(2, length(stacje))]
-
+  
   tabItem(
     tabName = "opady",
-    h2("Opady i pokrywa śnieżna: czy zimy tracą śnieg?"),
-
+    h2("Opady i pokrywa śnieżna: Czy śniegu ubywa?"),
+    
     fluidRow(
-      box(title = "Wybór danych i opcje wykresu", width = 4, status = "info", solidHeader = TRUE,
+      # Lewa strona: panel wyboru 
+      box(title = "Wybór danych i opcje wykresu", width = 4,
+          status = "info", solidHeader = TRUE,
           selectInput("opad_stacja", "Stacja:", choices = stacje, selected = domyslna1),
           sliderInput("opad_lata", "Zakres lat:", min = lata[1], max = lata[2],
                       value = lata, step = 1, sep = ""),
@@ -37,34 +34,42 @@ mod_opady_ui <- function(roczne_opady) {
                        choices = list("3 lata" = 3, "5 lat" = 5, "10 lat" = 10),
                        selected = 5, inline = TRUE)
       ),
-      box(title = "Wykres wskaźnika w czasie", width = 8,
-          plotOutput("opad_wykres"))
-    ),
-
-    fluidRow(
-      box(title = "Statystyki opisowe", width = 4,
-          tableOutput("opad_statystyki")),
-      box(title = "Trend: regresja liniowa i test Manna-Kendalla", width = 8,
-          tableOutput("opad_trend"),
-          verbatimTextOutput("opad_mk"))
-    ),
-
-    fluidRow(
-      box(title = "Dwa okresy: wykres ramka-wąsy", width = 5,
-          plotOutput("opad_boxplot")),
-      box(title = "Dwa okresy: założenia i test", width = 7,
-          verbatimTextOutput("opad_test"))
-    ),
-
-    fluidRow(
-      box(title = "Porównanie dwóch stacji", width = 12,
-          selectInput("opad_stacja2", "Druga stacja:", choices = stacje, selected = domyslna2),
-          plotOutput("opad_wykres_dwoch"),
-          tableOutput("opad_tabela_dwoch"))
+      
+      # Prawa strona: okno z zakładkami 
+      tabBox(
+        width = 8,
+        id = "opad_zakladki",
+        
+        tabPanel("Wykres",
+                 plotOutput("opad_wykres", height = 420)
+        ),
+        
+        tabPanel("Statystyki i trend",
+                 h4("Statystyki opisowe"),
+                 tableOutput("opad_statystyki"),
+                 hr(),
+                 h4("Regresja liniowa i test Manna-Kendalla"),
+                 tableOutput("opad_trend"),
+                 verbatimTextOutput("opad_mk")
+        ),
+        
+        tabPanel("Dwa okresy",
+                 plotOutput("opad_boxplot", height = 320),
+                 hr(),
+                 h4("Założenia i test statystyczny"),
+                 verbatimTextOutput("opad_test")
+        ),
+        
+        tabPanel("Porównanie stacji",
+                 selectInput("opad_stacja2", "Druga stacja:",
+                             choices = stacje, selected = domyslna2),
+                 plotOutput("opad_wykres_dwoch", height = 350),
+                 tableOutput("opad_tabela_dwoch")
+        )
+      )
     )
   )
 }
-
 
 # ---- Obliczenia (serwer) -----------------------------------------------------
 

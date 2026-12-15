@@ -1,35 +1,30 @@
 # Aplikacja Shiny
 
-## Budowa aplikacji (`shinydashboard`) {.build}
+## Budowa aplikacji | `shinydashboard` {.build}
 
-Aplikacja łączy analizę temperatury i opadów w jednym panelu z 4 zakładkami:
+Aplikacja składa się z 4 zakładek w panelu bocznym:
 
-1. **Start i mapa stacji** – kafelki podsumowujące (`valueBox`) oraz interaktywna mapa wszystkich stacji w `leaflet`.
+1. **Start i mapa stacji** – podsumowanie zbioru (`valueBox`) oraz mapa stacji w `leaflet`.
 2. **Temperatura** – wybór stacji, zakresu lat i wskaźnika, trend liniowy, test Manna-Kendalla i porównanie dwóch stacji.
-3. **Opady i śnieg** – analogiczny moduł z opcją wygładzania średnią ruchomą (`checkboxInput` + `radioButtons`).
-4. **Dane i eksport** – filtrowanie po dokładnych datach (`dateRangeInput`), podgląd `DT` oraz pobranie pliku CSV (`downloadHandler`).
+3. **Opady i śnieg** – wyniki podzielone na podzakładki (`tabBox` / `tabPanel`) oraz wyrównanie średnią ruchomą (`checkboxInput`, `radioButtons`).
+4. **Dane i eksport** – wybór zakresu dat (`dateRangeInput`), tabela `DT` oraz pobranie pliku CSV (`downloadHandler`).
 
-<div class="notes">
-W tym miejscu można krótko przełączyć się na działającą aplikację Shiny i pokazać na żywo kliknięcie stacji na mapie, zmianę suwaka lat oraz włączenie średniej ruchomej w zakładce Opady.
-</div>
+## Fragment logiki serwera {.smaller}
 
-## Zabezpieczenia i wyrównanie szeregu {.smaller}
-
-Przykładowy fragment logiki serwera (walidacja danych wejściowych oraz średnia ruchoma z `stats::filter`):
+Zabezpieczenie danych wejściowych oraz wyrównanie szeregu średnią ruchomą:
 
 ```{r kod-shiny-przyklad, echo = TRUE, eval = FALSE}
-# Zabezpieczenie przed wyborem zbyt krótkiego zakresu lat
+# Sprawdzenie, czy wybrano co najmniej 10 lat
 dane_stacji <- reactive({
   d <- w_wybranych_latach(roczne_opady[roczne_opady$stacja == input$opad_stacja, ])
-  validate(need(nrow(d) >= 10,
-                "Wybierz co najmniej 10 lat, żeby policzyć trend."))
+  validate(need(nrow(d) >= 10, "Wybierz co najmniej 10 lat."))
   d
 })
 
-# Wyrównanie szeregu średnią ruchomą (okno 3, 5 lub 10 lat)
+# Średnia ruchoma (okno 3, 5 lub 10 lat)
 y_sr <- stats::filter(y, sides = 2, rep(1, okno) / okno)
 lines(d$rok, y_sr, col = "darkorange", lwd = 3, lty = "dashed")
 ```
 
-- Używamy `stats::filter()`, ponieważ pakiet `dplyr` przykrywa podstawową funkcję `filter()`.
-- Gdy zrobisz zrzut ekranu działającej aplikacji, możesz go wstawić na osobnym slajdzie przez `![](zrzut_app.png){height=380px}`.
+- `stats::filter()` zamiast `filter()`, bo pakiet `dplyr` ma własną funkcję o tej samej nazwie.
+- `validate(need(...))` pokazuje komunikat zamiast błędu, gdy użytkownik ustawi za krótki zakres lat.

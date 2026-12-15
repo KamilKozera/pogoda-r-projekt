@@ -7,16 +7,16 @@ setwd("./dane")
 
 raw <- readRDS("uncleaned_data.rds")
 
+
 df <- raw |>
   select(
-    station, yy, mm, day,
+    station, X, Y, yy, mm, day,
     tmax_daily, tmin_daily, t2m_mean_daily,
     rr_daily, snowcover_height,
     rain_hours, snow_hours, snowcover_occur
-  )|>
+  ) |>
   mutate(date = make_date(yy, mm, day)) |>
   relocate(date, .after = station)
-
 
 # ---- 2. Stacje z tym samym id, ale różnymi nazwami ----
 
@@ -111,3 +111,4 @@ summary(df_final)
 # ---- 8. Zapisanie danych do pliku ----
 
 saveRDS(df_final, "cleaned_data.rds", compress = "xz")
+
